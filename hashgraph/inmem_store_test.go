@@ -28,7 +28,7 @@ type pub struct {
 	hex    string
 }
 
-func initStore() (*InmemStore, []pub) {
+func initInmemStore() (*InmemStore, []pub) {
 	n := 3
 	participantPubs := []pub{}
 	participants := []string{}
@@ -44,8 +44,8 @@ func initStore() (*InmemStore, []pub) {
 	return store, participantPubs
 }
 
-func TestEvents(t *testing.T) {
-	store, participants := initStore()
+func TestInmemEvents(t *testing.T) {
+	store, participants := initInmemStore()
 
 	events := make(map[string]Event)
 	for _, p := range participants {
@@ -105,8 +105,8 @@ func TestEvents(t *testing.T) {
 	}
 }
 
-func TestRounds(t *testing.T) {
-	store, participants := initStore()
+func TestInmemRounds(t *testing.T) {
+	store, participants := initInmemStore()
 
 	round := NewRoundInfo()
 	events := make(map[string]Event)
@@ -134,7 +134,13 @@ func TestRounds(t *testing.T) {
 	}
 
 	witnesses := store.RoundWitnesses(0)
-	if !reflect.DeepEqual(witnesses, round.Witnesses()) {
-		t.Fatalf("Round witnesses do not match")
+	expectedWitnesses := round.Witnesses()
+	if len(witnesses) != len(expectedWitnesses) {
+		t.Fatalf("There should be %d witnesses, not %d", len(expectedWitnesses), len(witnesses))
+	}
+	for _, w := range expectedWitnesses {
+		if !contains(witnesses, w) {
+			t.Fatalf("Witnesses should contain %s", w)
+		}
 	}
 }
