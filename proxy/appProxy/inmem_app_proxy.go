@@ -13,45 +13,46 @@ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 See the License for the specific language governing permissions and
 limitations under the License.
 */
-package proxy
+package appProxy
 
 import "github.com/Sirupsen/logrus"
 
 //InmemProxy is used for testing
-type InmemProxy struct {
-	consumer    chan []byte
+type InmemAppProxy struct {
+	submitCh    chan []byte
 	commitedTxs [][]byte
 	logger      *logrus.Logger
 }
 
-func NewInmemProxy(logger *logrus.Logger) *InmemProxy {
+func NewInmemAppProxy(logger *logrus.Logger) *InmemAppProxy {
 	if logger == nil {
 		logger = logrus.New()
 		logger.Level = logrus.DebugLevel
 	}
-	return &InmemProxy{
-		consumer:    make(chan []byte),
+	return &InmemAppProxy{
+		submitCh:    make(chan []byte),
 		commitedTxs: [][]byte{},
 		logger:      logger,
 	}
 }
 
-func (p *InmemProxy) Consumer() chan []byte {
-	return p.consumer
+func (p *InmemAppProxy) SubmitCh() chan []byte {
+	return p.submitCh
 }
 
-func (p *InmemProxy) CommitTx(tx []byte) error {
+func (p *InmemAppProxy) CommitTx(tx []byte) error {
 	p.logger.WithField("tx", tx).Debug("InmemProxy CommitTx")
 	p.commitedTxs = append(p.commitedTxs, tx)
 	return nil
 }
 
 //-------------------------------------------------------
+//Implement AppProxy Interface
 
-func (p *InmemProxy) SubmitTx(tx []byte) {
-	p.consumer <- tx
+func (p *InmemAppProxy) SubmitTx(tx []byte) {
+	p.submitCh <- tx
 }
 
-func (p *InmemProxy) GetCommittedTransactions() [][]byte {
+func (p *InmemAppProxy) GetCommittedTransactions() [][]byte {
 	return p.commitedTxs
 }

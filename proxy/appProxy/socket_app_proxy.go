@@ -13,7 +13,7 @@ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 See the License for the specific language governing permissions and
 limitations under the License.
 */
-package proxy
+package appProxy
 
 import (
 	"time"
@@ -23,26 +23,26 @@ import (
 	"github.com/Sirupsen/logrus"
 )
 
-type SocketProxy struct {
+type SocketAppProxy struct {
 	clientAddress string
 	bindAddress   string
 
-	client *SocketProxyClient
-	server *SocketProxyServer
+	client *SocketAppProxyClient
+	server *SocketAppProxyServer
 
 	logger *logrus.Logger
 }
 
-func NewSocketProxy(clientAddr string, bindAddr string, timeout time.Duration, logger *logrus.Logger) *SocketProxy {
+func NewSocketAppProxy(clientAddr string, bindAddr string, timeout time.Duration, logger *logrus.Logger) *SocketAppProxy {
 	if logger == nil {
 		logger = logrus.New()
 		logger.Level = logrus.DebugLevel
 	}
 
-	client := NewSocketProxyClient(clientAddr, timeout, logger)
-	server := NewSocketProxyServer(bindAddr, logger)
+	client := NewSocketAppProxyClient(clientAddr, timeout, logger)
+	server := NewSocketAppProxyServer(bindAddr, logger)
 
-	proxy := &SocketProxy{
+	proxy := &SocketAppProxy{
 		clientAddress: clientAddr,
 		bindAddress:   bindAddr,
 		client:        client,
@@ -54,11 +54,14 @@ func NewSocketProxy(clientAddr string, bindAddr string, timeout time.Duration, l
 	return proxy
 }
 
-func (p *SocketProxy) Consumer() chan []byte {
-	return p.server.consumeCh
+//++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+//Implement AppProxy Interface
+
+func (p *SocketAppProxy) SubmitCh() chan []byte {
+	return p.server.submitCh
 }
 
-func (p *SocketProxy) CommitTx(tx []byte) error {
+func (p *SocketAppProxy) CommitTx(tx []byte) error {
 	ack, err := p.client.CommitTx(tx)
 	if err != nil {
 		return err

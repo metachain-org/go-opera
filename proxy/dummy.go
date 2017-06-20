@@ -17,24 +17,21 @@ package proxy
 
 import (
 	"fmt"
-	"net"
-	"net/rpc"
-	"net/rpc/jsonrpc"
 	"os"
 
 	"time"
 
 	"github.com/Sirupsen/logrus"
+	"github.com/babbleio/babble/proxy/babbleProxy"
 )
 
 type State struct {
 	logger *logrus.Logger
 }
 
-func (a *State) CommitTx(tx []byte, ack *bool) error {
+func (a *State) CommitTx(tx []byte) error {
 	a.logger.WithField("Tx", string(tx)).Debug("CommitTx")
 	a.writeMessage(tx)
-	*ack = true
 	return nil
 }
 
@@ -64,66 +61,37 @@ func (a *State) getFile() (*os.File, error) {
 //------------------------------------------------------
 
 type DummySocketClient struct {
-	nodeAddr    string
-	netListener *net.Listener
-	rpcServer   *rpc.Server
-	consumeCh   chan []byte
+	state       *State
+	babbleProxy *babbleProxy.SocketBabbleProxy
 	logger      *logrus.Logger
 }
 
 func NewDummySocketClient(clientAddr string, nodeAddr string, logger *logrus.Logger) (*DummySocketClient, error) {
-	rpcServer := rpc.NewServer()
-	state := &State{logger: logger}
-	state.writeMessage([]byte(clientAddr))
-	rpcServer.Register(&State{logger: logger})
-	l, err := net.Listen("tcp", clientAddr)
-	if err != nil {
-		return nil, err
-	}
+
+	babbleProxy := babbleProxy.NewSocketBabbleProxy(nodeAddr, clientAddr, 1*time.Second, logger)
+
 	client := &DummySocketClient{
-		nodeAddr:    nodeAddr,
-		netListener: &l,
-		rpcServer:   rpcServer,
-		consumeCh:   make(chan []byte),
+		state:       &State{logger: logger},
+		babbleProxy: babbleProxy,
 		logger:      logger,
 	}
 
-	go client.listen()
+	go client.Run()
+
 	return client, nil
 }
 
-func (c *DummySocketClient) listen() {
+func (c *DummySocketClient) Run() {
 	for {
-		conn, err := (*c.netListener).Accept()
-		if err != nil {
-			c.logger.WithField("error", err).Error("Failed to accept")
+		select {
+		case tx := <-c.babbleProxy.CommitCh():
+			c.logger.Debug("CommitTx")
+			c.state.CommitTx(tx)
+		default:
 		}
-
-		go (*c.rpcServer).ServeCodec(jsonrpc.NewServerCodec(conn))
 	}
 }
 
-func (c *DummySocketClient) getConnection() (*rpc.Client, error) {
-	conn, err := net.DialTimeout("tcp", c.nodeAddr, 1*time.Second)
-	if err != nil {
-		return nil, err
-	}
-	return jsonrpc.NewClient(conn), nil
-}
-
-func (c *DummySocketClient) SubmitTx(tx []byte) (*bool, error) {
-	rpcConn, err := c.getConnection()
-	if err != nil {
-		return nil, err
-	}
-	var ack bool
-	err = rpcConn.Call("Babble.SubmitTx", tx, &ack)
-	if err != nil {
-		return nil, err
-	}
-	return &ack, nil
-}
-
-func (c *DummySocketClient) Consumer() chan []byte {
-	return c.consumeCh
+func (c *DummySocketClient) SubmitTx(tx []byte) error {
+	return c.babbleProxy.SubmitTx(tx)
 }

@@ -13,7 +13,7 @@ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 See the License for the specific language governing permissions and
 limitations under the License.
 */
-package proxy
+package appProxy
 
 import (
 	"net"
@@ -23,23 +23,23 @@ import (
 	"github.com/Sirupsen/logrus"
 )
 
-type SocketProxyServer struct {
+type SocketAppProxyServer struct {
 	netListener *net.Listener
 	rpcServer   *rpc.Server
-	consumeCh   chan []byte
+	submitCh    chan []byte
 	logger      *logrus.Logger
 }
 
-func NewSocketProxyServer(bindAddress string, logger *logrus.Logger) *SocketProxyServer {
-	server := &SocketProxyServer{
-		consumeCh: make(chan []byte),
-		logger:    logger,
+func NewSocketAppProxyServer(bindAddress string, logger *logrus.Logger) *SocketAppProxyServer {
+	server := &SocketAppProxyServer{
+		submitCh: make(chan []byte),
+		logger:   logger,
 	}
 	server.register(bindAddress)
 	return server
 }
 
-func (p *SocketProxyServer) register(bindAddress string) {
+func (p *SocketAppProxyServer) register(bindAddress string) {
 	rpcServer := rpc.NewServer()
 	rpcServer.RegisterName("Babble", p)
 	p.rpcServer = rpcServer
@@ -51,7 +51,7 @@ func (p *SocketProxyServer) register(bindAddress string) {
 	p.netListener = &l
 }
 
-func (p *SocketProxyServer) listen() {
+func (p *SocketAppProxyServer) listen() {
 	for {
 		conn, err := (*p.netListener).Accept()
 		if err != nil {
@@ -62,9 +62,9 @@ func (p *SocketProxyServer) listen() {
 	}
 }
 
-func (p *SocketProxyServer) SubmitTx(tx []byte, ack *bool) error {
+func (p *SocketAppProxyServer) SubmitTx(tx []byte, ack *bool) error {
 	p.logger.Debug("SubmitTx")
-	p.consumeCh <- tx
+	p.submitCh <- tx
 	*ack = true
 	return nil
 }
