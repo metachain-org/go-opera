@@ -1,21 +1,21 @@
-package app
+package inapp
+
  import (
 	"fmt"
 	"time"
- 	bcrypto "github.com/andrecronje/lachesis/src/crypto"
 	"github.com/andrecronje/lachesis/src/poset"
-	bproxy "github.com/andrecronje/lachesis/src/proxy/lachesis"
+  "github.com/andrecronje/lachesis/src/proxy/proto"
 	"github.com/sirupsen/logrus"
 )
  //InmemFullProxy serves as an Inapp proxy for those whom
 type InmemFullProxy struct {
 	submitCh              chan []byte
-	commitCh              chan bproxy.Commit
+	commitCh              chan proto.Commit
 	stateHash             []byte
 	committedTransactions [][]byte
 	logger                *logrus.Logger
-	snapshotRequestCh     chan bproxy.SnapshotRequest
-	restoreCh             chan bproxy.RestoreRequest
+	snapshotRequestCh     chan proto.SnapshotRequest
+	restoreCh             chan proto.RestoreRequest
 	timeout               time.Duration
 }
  // NewInmemFullProxy instantiate an InmemFullProxy.
@@ -27,24 +27,14 @@ func NewInmemFullProxy(timeout time.Duration, logger *logrus.Logger) *InmemFullP
 	}
  	return &InmemFullProxy{
 		submitCh:              make(chan []byte),
-		commitCh:              make(chan bproxy.Commit),
+		commitCh:              make(chan proto.Commit),
 		stateHash:             []byte{},
 		committedTransactions: [][]byte{},
 		logger:                logger,
-		snapshotRequestCh:     make(chan bproxy.SnapshotRequest),
-		restoreCh:             make(chan bproxy.RestoreRequest),
+		snapshotRequestCh:     make(chan proto.SnapshotRequest),
+		restoreCh:             make(chan proto.RestoreRequest),
 		timeout:               timeout,
 	}
-}
- func (p *InmemFullProxy) commit(block poset.Block) []byte {
-	p.committedTransactions = append(p.committedTransactions, block.Transactions()...)
- 	hash := p.stateHash
- 	for _, t := range block.Transactions() {
-		tHash := bcrypto.SHA256(t)
- 		hash = bcrypto.SimpleHashFromTwoHashes(hash, tHash)
-	}
- 	p.stateHash = hash
- 	return p.stateHash
 }
  //------------------------------------------------------------------------------
 //Implement AppProxy Interface
@@ -55,8 +45,8 @@ func (p *InmemFullProxy) SubmitCh() chan []byte {
  // CommitBlock send the block to the user and wait for an answer.
 // It update the state hash accordingly
 func (p *InmemFullProxy) CommitBlock(block poset.Block) (res []byte, err error) {
-	respCh := make(chan bproxy.CommitResponse)
- 	p.commitCh <- bproxy.Commit{
+	respCh := make(chan proto.CommitResponse)
+ 	p.commitCh <- proto.Commit{
 		Block:    block,
 		RespChan: respCh,
 	}
@@ -80,8 +70,8 @@ func (p *InmemFullProxy) CommitBlock(block poset.Block) (res []byte, err error) 
 }
  //TODO - Implement these two functions
 func (p *InmemFullProxy) GetSnapshot(blockIndex int) (res []byte, err error) {
-	respCh := make(chan bproxy.SnapshotResponse)
- 	p.snapshotRequestCh <- bproxy.SnapshotRequest{
+	respCh := make(chan proto.SnapshotResponse)
+ 	p.snapshotRequestCh <- proto.SnapshotRequest{
 		BlockIndex: blockIndex,
 		RespChan:   respCh,
 	}
@@ -104,8 +94,8 @@ func (p *InmemFullProxy) GetSnapshot(blockIndex int) (res []byte, err error) {
 }
  func (p *InmemFullProxy) Restore(snapshot []byte) (err error) {
 	// Send the Request over
-	respCh := make(chan bproxy.RestoreResponse)
- 	p.restoreCh <- bproxy.RestoreRequest{
+	respCh := make(chan proto.RestoreResponse)
+ 	p.restoreCh <- proto.RestoreRequest{
 		Snapshot: snapshot,
 		RespChan: respCh,
 	}
@@ -134,14 +124,14 @@ func (p *InmemFullProxy) SubmitTx(tx []byte) error {
  	return nil
 }
  // CommitCh returns the channel of blocks comming from the network
-func (p *InmemFullProxy) CommitCh() chan bproxy.Commit {
+func (p *InmemFullProxy) CommitCh() chan proto.Commit {
 	return p.commitCh
 }
  // SnapshotRequestCh returns the channel of incoming SnapshotRequest
-func (p *InmemFullProxy) SnapshotRequestCh() chan bproxy.SnapshotRequest {
+func (p *InmemFullProxy) SnapshotRequestCh() chan proto.SnapshotRequest {
 	return p.snapshotRequestCh
 }
  // RestoreCh returns the channel of incoming RestoreRequest
-func (p *InmemFullProxy) RestoreCh() chan bproxy.RestoreRequest {
+func (p *InmemFullProxy) RestoreCh() chan proto.RestoreRequest {
 	return p.restoreCh
 }

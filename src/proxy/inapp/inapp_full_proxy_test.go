@@ -1,4 +1,5 @@
-package proxy
+package inapp
+
  import (
 	"fmt"
 	"reflect"
@@ -7,7 +8,8 @@ package proxy
  	"github.com/andrecronje/lachesis/src/common"
 	bcrypto "github.com/andrecronje/lachesis/src/crypto"
 	"github.com/andrecronje/lachesis/src/poset"
-	p "github.com/andrecronje/lachesis/src/proxy"
+  "github.com/andrecronje/lachesis/src/proxy/dummy"
+)
 )
  func TestInappFullProxyAppSide(t *testing.T) {
 	proxy := NewInmemFullProxy(1*time.Second, common.NewTestLogger(t))
@@ -32,8 +34,8 @@ package proxy
 }
  func TestInappFullProxyLachesisSide(t *testing.T) {
 	proxy := NewInmemFullProxy(1*time.Second, common.NewTestLogger(t))
- 	state := p.State
- 	initialStateHash := state.stateHash
+ 	state := dummy.NewState(proxy.logger)
+ 	initialStateHash := []byte{}
  	go func() {
 		for {
 			select {
